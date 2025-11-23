@@ -23,7 +23,6 @@ struct Operator {
     }
 };
 
-// Binary operators
 struct AddOperator : Operator {
     AddOperator() : Operator('+', 1) {
     }

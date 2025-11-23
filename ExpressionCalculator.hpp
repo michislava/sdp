@@ -60,14 +60,220 @@ public:
     }
 
 private:
-    double evaluate(const char *expression) {
-        std::queue<Token *> rpn = shuntingYard(expression);
-        double result = evaluateRPN(rpn);
+    int countArguments(const char *start, const char *end) {
+        int count = 1; // At least one argument
+        int parenLevel = 0;
 
-        while (!rpn.empty()) {
-            delete rpn.front();
+        for (const char *ptr = start; ptr < end; ptr++) {
+            if (*ptr == '(') parenLevel++;
+            else if (*ptr == ')') parenLevel--;
+            else if (*ptr == ';' && parenLevel == 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    void parseAndEvaluateArguments(const char *start, const char *end,
+                                   std::stack<double> &argValues, int expectedCount) {
+        const char *current = start;
+        int foundCount = 0;
+
+        while (current < end && foundCount < expectedCount) {
+            const char *argEnd = findArgumentEnd(current, end);
+
+            if (argEnd > current) {
+                int argLen = argEnd - current;
+                char *argStr = new char[argLen + 1];
+
+                for (int i = 0; i < argLen; i++) {
+                    argStr[i] = current[i];
+                }
+                argStr[argLen] = '\0';
+
+                double argValue = evaluate(argStr);
+                argValues.push(argValue);
+                foundCount++;
+
+                delete[] argStr;
+            }
+
+            current = argEnd;
+            if (*current == ';') current++;
+
+            while (current < end && std::isspace(*current)) current++;
         }
 
+        if (foundCount != expectedCount) {
+            throw std::runtime_error("Argument count mismatch");
+        }
+    }
+
+    const char *findArgumentEnd(const char *start, const char *end) {
+        int parenLevel = 0;
+        const char *ptr = start;
+
+        while (ptr < end) {
+            if (*ptr == '(') {
+                parenLevel++;
+            } else if (*ptr == ')') {
+                if (parenLevel == 0) break;
+                parenLevel--;
+            } else if (*ptr == ';' && parenLevel == 0) {
+                break;
+            }
+            ptr++;
+        }
+
+        return ptr;
+    }
+
+    bool isFunctionCall(const char *expr, const char *&endPos) {
+        // Check if starts with function name followed by '('
+        const char *ptr = expr;
+
+        // Skip whitespace
+        while (std::isspace(*ptr)) ptr++;
+
+        // Check for function names (case insensitive)
+        if ((std::toupper(ptr[0]) == 'M' && std::toupper(ptr[1]) == 'I' && std::toupper(ptr[2]) == 'N' && ptr[3] == '(')
+            ||
+            (std::toupper(ptr[0]) == 'M' && std::toupper(ptr[1]) == 'A' && std::toupper(ptr[2]) == 'X' && ptr[3] == '(')
+            ||
+            (std::toupper(ptr[0]) == 'A' && std::toupper(ptr[1]) == 'V' && std::toupper(ptr[2]) == 'G' && ptr[3] == '(')
+            ||
+            (std::toupper(ptr[0]) == 'S' && std::toupper(ptr[1]) == 'U' && std::toupper(ptr[2]) == 'M' && ptr[3] == '(')
+            ||
+            (std::toupper(ptr[0]) == 'P' && std::toupper(ptr[1]) == 'R' && std::toupper(ptr[2]) == 'D' && ptr[3] ==
+             '(')) {
+            // Find the matching closing parenthesis
+            int parenCount = 1;
+            const char *search = ptr + 4; // Skip "MIN("
+            while (*search && parenCount > 0) {
+                if (*search == '(') parenCount++;
+                else if (*search == ')') parenCount--;
+                search++;
+            }
+
+            if (parenCount == 0) {
+                endPos = search; // Points after the closing ')'
+                return true;
+            }
+        }
+        return false;
+    }
+
+    double evaluate(const char *expression) {
+        const char *current = expression;
+
+        // Keep processing until we've handled all function calls
+        while (true) {
+            const char *funcEnd = nullptr;
+            if (isFunctionCall(current, funcEnd)) {
+                // This is a function call - evaluate it
+                return evaluateFunctionCall(current, funcEnd);
+            } else {
+                // No more function calls - use normal evaluation
+                std::queue<Token *> rpn = shuntingYard(current);
+                double result = evaluateRPN(rpn);
+
+                // Cleanup
+                while (!rpn.empty()) {
+                    delete rpn.front();
+                    rpn.pop();
+                }
+                return result;
+            }
+        }
+    }
+
+    double evaluateFunctionCall(const char *funcStart, const char *funcEnd) {
+        // Extract function name
+        char funcType = std::toupper(funcStart[0]);
+
+        // Find opening parenthesis
+        const char *openParen = funcStart;
+        while (*openParen != '(') openParen++;
+
+        // Parse arguments between parentheses
+        const char *argStart = openParen + 1; // After '('
+        const char *argEnd = funcEnd - 1; // Before ')'
+
+        // Count arguments first
+        int argCount = countArguments(argStart, argEnd);
+
+        // Evaluate arguments and store results in a stack
+        std::stack<double> argValues;
+        parseAndEvaluateArguments(argStart, argEnd, argValues, argCount);
+
+        // Apply the function
+        return applyFunction(funcType, argValues, argCount);
+    }
+
+    double applyFunction(char funcType, std::stack<double> &args, int count) {
+        if (count == 0) {
+            throw std::invalid_argument("Function requires at least one argument");
+        }
+
+        switch (funcType) {
+            case 'M': return applyMIN(args, count);
+            case 'X': return applyMAX(args, count);
+            case 'A': return applyAVG(args, count);
+            case 'S': return applySUM(args, count);
+            case 'P': return applyPRD(args, count);
+            default: throw std::runtime_error("Unknown function type");
+        }
+    }
+
+    double applyMIN(std::stack<double> &args, int count) {
+        double result = args.top();
+        args.pop();
+        count--;
+
+        while (count > 0) {
+            double val = args.top();
+            args.pop();
+            if (val < result) result = val;
+            count--;
+        }
+        return result;
+    }
+
+    double applyMAX(std::stack<double> &args, int count) {
+        double result = args.top();
+        args.pop();
+        count--;
+
+        while (count > 0) {
+            double val = args.top();
+            args.pop();
+            if (val > result) result = val;
+            count--;
+        }
+        return result;
+    }
+
+    double applyAVG(std::stack<double> &args, int count) {
+        return applySUM(args, count) / count;
+    }
+
+    double applySUM(std::stack<double> &args, int count) {
+        double result = 0;
+        while (count > 0) {
+            result += args.top();
+            args.pop();
+            count--;
+        }
+        return result;
+    }
+
+    double applyPRD(std::stack<double> &args, int count) {
+        double result = 1;
+        while (count > 0) {
+            result *= args.top();
+            args.pop();
+            count--;
+        }
         return result;
     }
 
@@ -90,19 +296,22 @@ private:
                     throw std::runtime_error("Unknown operator");
                 }
 
-                while (!operatorStack.empty() && operatorStack.top()->isOperator()) {
-                    OperatorToken *topOp = static_cast<OperatorToken *>(operatorStack.top());
-                    const Operator *topOpObj = OperatorSelector::getSelector()->selectOperator(topOp->getSymbol());
+                if (op->isUnary) {
+                    operatorStack.push(token);
+                } else {
+                    while (!operatorStack.empty() && operatorStack.top()->isOperator()) {
+                        OperatorToken *topOp = static_cast<OperatorToken *>(operatorStack.top());
+                        const Operator *topOpObj = OperatorSelector::getSelector()->selectOperator(topOp->getSymbol());
 
-                    if (topOpObj && topOpObj->priority >= op->priority) {
-                        outputQueue.push(operatorStack.top());
-                        operatorStack.pop();
-                    } else {
-                        break;
+                        if (topOpObj && !topOpObj->isUnary && topOpObj->priority >= op->priority) {
+                            outputQueue.push(operatorStack.top());
+                            operatorStack.pop();
+                        } else {
+                            break;
+                        }
                     }
+                    operatorStack.push(token);
                 }
-
-                operatorStack.push(token);
             } else if (token->isLeftParen()) {
                 operatorStack.push(token);
             } else if (token->isRightParen()) {
@@ -123,9 +332,7 @@ private:
 
                 delete operatorStack.top();
                 operatorStack.pop();
-
                 delete token;
-
             } else {
                 delete token;
             }
