@@ -7,21 +7,21 @@
 
 class ExpressionProcessor {
 public:
-    ExpressionProcessor(const std::string& controlSeq)
-        : controlSequence(controlSeq), expressionCounter(0) {}
+    ExpressionProcessor(const std::string &controlSeq)
+        : controlSequence(controlSeq), expressionCounter(0) {
+    }
 
     void run() {
         processControlSequence();
         handleRemainingExpressions();
     }
 
-    void addExpression(const std::string& expression) {
+    void addExpression(const std::string &expression) {
         try {
             queue.push(expression.c_str());
-            std::cout << expression << std::endl;
             expressionCounter++;
             std::cout << "Expression (" << expressionCounter << ") was read." << std::endl;
-        } catch (const std::exception& e) {
+        } catch (const std::exception &e) {
             std::cout << "Error reading expression: " << e.what() << std::endl;
         }
     }
@@ -33,7 +33,7 @@ public:
                 return;
             }
 
-            Expression* expr = queue.front();
+            Expression *expr = queue.front();
             ExpressionCalculator::EvaluationResult result = calculator.evaluateExpression(expr);
 
             if (result.postponed) {
@@ -42,23 +42,22 @@ public:
                 queue.dequeue();
             } else if (result.success) {
                 std::cout << "Expression (" << expr->getId() << ") was calculated. The value of "
-                          << expr->getVariable() << " is now " << result.value << std::endl;
-                delete expr; // Clean up memory
+                        << expr->getVariable() << " is now " << result.value << std::endl;
+                delete expr;
                 queue.dequeue();
             } else {
                 std::cout << "Error calculating expression (" << expr->getId() << ")" << std::endl;
-                delete expr; // Clean up memory
+                delete expr;
                 queue.dequeue();
             }
-
-        } catch (const std::exception& e) {
+        } catch (const std::exception &e) {
             std::cout << "Error processing calculation: " << e.what() << std::endl;
         }
     }
 
 private:
     void processControlSequence() {
-        for (char command : controlSequence) {
+        for (char command: controlSequence) {
             try {
                 switch (std::toupper(command)) {
                     case 'R':
@@ -70,7 +69,7 @@ private:
                     default:
                         std::cout << "Invalid command in control sequence: " << command << std::endl;
                 }
-            } catch (const std::exception& e) {
+            } catch (const std::exception &e) {
                 std::cout << "Error processing command '" << command << "': " << e.what() << std::endl;
             }
         }
@@ -98,7 +97,6 @@ private:
             }
         } else {
             std::cout << "Discarding remaining expressions." << std::endl;
-            // Clean up memory
             while (!queue.isEmpty()) {
                 delete queue.dequeue();
             }

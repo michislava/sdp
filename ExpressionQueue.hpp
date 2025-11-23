@@ -2,20 +2,22 @@
 
 #include <queue>
 #include "Expression.hpp"
+
 class ExpressionQueue {
 public:
-    ExpressionQueue() : nextId(1) {}
+    ExpressionQueue() : nextId(1) {
+    }
 
     ~ExpressionQueue() {
         while (!queue.empty()) {
-            Expression* expr = queue.front();
+            Expression *expr = queue.front();
             queue.pop();
             delete expr;
         }
     }
 
-    void push(const char* expressionStr) {
-        const char* ptr = expressionStr;
+    void push(const char *expressionStr) {
+        const char *ptr = expressionStr;
 
         while (std::isspace(*ptr)) ptr++;
         char var = *ptr++;
@@ -29,16 +31,16 @@ public:
         queue.push(new Expression(var, ptr, nextId++));
     }
 
-    Expression* dequeue() {
+    Expression *dequeue() {
         if (queue.empty()) {
             throw std::runtime_error("Queue is empty");
         }
-        Expression* result = queue.front();
+        Expression *result = queue.front();
         queue.pop();
         return result;
     }
 
-    Expression* front() {
+    Expression *front() {
         if (queue.empty()) {
             throw std::runtime_error("Queue is empty");
         }
@@ -48,12 +50,11 @@ public:
     bool isEmpty() const { return queue.empty(); }
     int size() const { return queue.size(); }
 
-    void postpone(Expression* expr) {
+    void postpone(Expression *expr) {
         queue.push(expr);
     }
 
 private:
-    std::queue<Expression*> queue;
+    std::queue<Expression *> queue;
     int nextId;
-
 };

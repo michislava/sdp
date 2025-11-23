@@ -1,4 +1,3 @@
-// Expression.hpp
 #pragma once
 #include <cstring>
 #include <iostream>
@@ -16,13 +15,13 @@ public:
         }
     }
 
-    // Add copy constructor and assignment operator (Rule of Three)
     Expression(const Expression& other)
         : variable(other.variable), id(other.id), evaluated(other.evaluated) {
         expression = new char[strlen(other.expression) + 1];
         strcpy(expression, other.expression);
     }
 
+    // FIXME make strong exceprion safe
     Expression& operator=(const Expression& other) {
         if (this != &other) {
             delete[] expression;
